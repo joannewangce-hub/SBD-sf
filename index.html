@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>蝦皮 APP 吸底圖產生器</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Inter 與思源黑體作為備援與字型宣告 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       自訂字體區塊（單一 HTML 檔內載入字體說明）
+       若您手邊有字體檔（.ttf / .otf / .woff / .woff2）：
+       1. 建議先轉成 Base64 字串（例如 data:font/woff2;base64,AAEAAA... 或 data:font/ttf;base64,...）
+       2. 貼入下方 src: url('...') 中，即可免安裝字體、直接套用到畫布文案
+       ========================================================================= */
+    @font-face {
+      font-family: 'ShopeeNotoSans';
+      src: local('ShopeeNotoSans (content) Medium'), local('ShopeeNotoSans'), local('Noto Sans TC Medium'), local('Noto Sans TC'), local('PingFang TC'), local('Microsoft JhengHei');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'ShopeeNotoSans';
+      src: local('ShopeeNotoSans (content) Medium'), local('ShopeeNotoSans'), local('Noto Sans TC SemiBold'), local('Noto Sans TC Bold'), local('Noto Sans TC'), local('PingFang TC'), local('Microsoft JhengHei');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'ShopeeNotoSans';
+      src: local('ShopeeNotoSans (content) Medium'), local('ShopeeNotoSans'), local('Noto Sans TC Bold'), local('Noto Sans TC'), local('PingFang TC'), local('Microsoft JhengHei');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'ShopeeFont';
+      src: local('Inter Medium'), local('Inter'), local('Helvetica Neue'), local('Arial');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'ShopeeFont';
+      src: local('Inter SemiBold'), local('Inter Bold'), local('Inter'), local('Helvetica Neue'), local('Arial');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'ShopeeFont';
+      src: local('Inter Bold'), local('Inter'), local('Helvetica Neue'), local('Arial');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .checkerboard-bg {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+          SBD
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            蝦皮 APP 吸底圖產生器
+          </h1>
+          <p class="text-xs text-slate-500">
+            依 APP 吸底圖規範：尺寸 1200×150px（含上方陰影預留區，匯出 1200×150 PNG）・文字 22pt・字距 0
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="downloadStatusMsg" class="hidden sm:inline-block text-xs text-slate-500 max-w-xs truncate"></span>
+        <button
+          id="openStandaloneTabBtn"
+          type="button"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition cursor-pointer"
+        >
+          開新分頁選資料夾
+        </button>
+        <button
+          id="toggleGuidesBtn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-medium border bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200/70 transition flex items-center gap-2 cursor-pointer"
+        >
+          <span id="guideDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>輔助線</span>
+        </button>
+
+        <button
+          id="downloadAllBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>一鍵下載全部</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要工作區 -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+    <!-- 左側設定面板（5 欄） -->
+    <section class="lg:col-span-5 space-y-5">
+      <!-- 1. 中間 Logo / Icon 數量設定 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-rose-600"></span>
+            中間 Logo / Icon 數量設定
+          </h2>
+          <span id="colCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+            共 3 欄
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="col3Btn"
+            type="button"
+            class="px-2.5 py-2.5 rounded-xl text-xs font-semibold border-2 border-rose-600 bg-rose-50/60 text-rose-700 transition cursor-pointer"
+          >
+            1 個（共3欄）
+          </button>
+          <button
+            id="col4Btn"
+            type="button"
+            class="px-2.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          >
+            2 個（共4欄）
+          </button>
+          <button
+            id="col5Btn"
+            type="button"
+            class="px-2.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          >
+            3 個（共5欄）
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-500 leading-relaxed">
+          最左側預設「超級品牌日」＋「主會場」；最右側預設文件夾 Icon 與「活動說明」（可選「活動詳情」或自行編輯）；中間可放 1～3 個品牌 Logo 或 Icon（建議文案5字內）。
+        </p>
+      </div>
+
+      <!-- 2. 兩側固定項目設定 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-1.5 h-4 rounded-full bg-rose-600"></span>
+          兩側預設項目設定
+        </h2>
+
+        <!-- 超品日 Logo -->
+        <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">最左：超品日 Logo（固定「主會場」）</span>
+            <label class="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">
+              <span>更換圖檔</span>
+              <input id="superLogoInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-24 h-12 rounded-lg bg-white border border-slate-200 checkerboard-bg flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img
+                id="superLogoPreviewImg"
+                src="https://placehold.co/160x64/ffffff/d0011b?text=SUPER"
+                alt="超品日 Logo 預覽"
+                onerror="this.src='https://placehold.co/160x64/ffffff/d0011b?text=SUPER'"
+                class="max-w-full max-h-full object-contain"
+              />
+            </div>
+            <div class="text-xs text-slate-600 space-y-1">
+              <div>下方文案：<strong class="text-slate-900">主會場</strong>（固定）</div>
+              <button
+                id="resetSuperLogoBtn"
+                type="button"
+                class="text-xs text-slate-500 underline hover:text-slate-800 cursor-pointer"
+              >
+                還原預設超品日 Logo
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 文件夾 Icon -->
+        <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">最右：文件夾 Icon 與下方文案</span>
+            <label class="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">
+              <span>更換 Icon</span>
+              <input id="fileIconInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2">
+              <select
+                id="rightActionSelect"
+                class="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              >
+                <option value="活動說明">預設：活動說明</option>
+                <option value="活動詳情">預設：活動詳情</option>
+              </select>
+
+              <div class="flex-1">
+                <input
+                  id="rightActionText"
+                  type="text"
+                  value="活動說明"
+                  placeholder="建議文案5字內"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-lg bg-white border border-slate-200 checkerboard-bg flex items-center justify-center p-1 overflow-hidden shrink-0">
+                  <img
+                    id="fileIconPreviewImg"
+                    src="https://placehold.co/64x64/ffffff/717171?text=DOC"
+                    alt="文件 Icon 預覽"
+                    onerror="this.src='https://placehold.co/64x64/ffffff/717171?text=DOC'"
+                    class="max-w-full max-h-full object-contain"
+                  />
+                </div>
+                <span class="text-[11px] text-amber-700 font-medium">提醒：建議文案5字內（預設活動說明，可自行修改）</span>
+              </div>
+
+              <button
+                id="resetFileIconBtn"
+                type="button"
+                class="text-xs text-slate-500 underline hover:text-slate-800 shrink-0 cursor-pointer"
+              >
+                還原預設 Icon
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 中間品牌 Logo / Icon 與下方文案設定 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-rose-600"></span>
+            中間品牌 Logo / Icon 與文案
+          </h2>
+        </div>
+
+        <!-- 槽位 1 -->
+        <div id="brand1Card" class="rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">第 1 個（品牌 Logo / Icon）</span>
+            <div class="flex items-center gap-1.5">
+              <select
+                id="brand1TypeSelect"
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
+              >
+                <option value="logo">品牌 Logo（原色）</option>
+                <option value="icon">Icon（高亮切換）</option>
+              </select>
+              <button
+                id="brand1BgToggleBtn"
+                type="button"
+                class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+              >
+                去背
+              </button>
+              <label class="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">
+                <span>上傳圖檔</span>
+                <input id="brand1Input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-14 rounded-lg border border-slate-200 checkerboard-bg flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img
+                id="brand1PreviewImg"
+                src="https://placehold.co/120x96/1e293b/f59e0b?text=BRAND+A"
+                alt="第1個預覽"
+                onerror="this.src='https://placehold.co/120x96/1e293b/f59e0b?text=BRAND+A'"
+                class="max-w-full max-h-full object-contain"
+              />
+            </div>
+
+            <div class="flex-1 space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="brand1Text" class="block text-[11px] font-medium text-slate-500">下方文案</label>
+                <span class="text-[11px] text-amber-700">提醒：文案5字內</span>
+              </div>
+              <input
+                id="brand1Text"
+                type="text"
+                value="逛逛去"
+                placeholder="文案5字內"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>尺寸微調</span>
+              <span id="brand1ScaleVal" class="font-semibold text-slate-700">100%</span>
+            </div>
+            <input
+              id="brand1Scale"
+              type="range"
+              min="30"
+              max="200"
+              value="100"
+              class="w-full accent-rose-600 cursor-pointer"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>左右微調</span>
+                <span id="brand1OffsetXVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand1OffsetX"
+                type="range"
+                min="-40"
+                max="40"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>上下微調</span>
+                <span id="brand1OffsetYVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand1OffsetY"
+                type="range"
+                min="-30"
+                max="30"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 槽位 2（4欄或5欄時顯示） -->
+        <div id="brand2Card" class="hidden rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">第 2 個（品牌 Logo / Icon）</span>
+            <div class="flex items-center gap-1.5">
+              <select
+                id="brand2TypeSelect"
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
+              >
+                <option value="logo">品牌 Logo（原色）</option>
+                <option value="icon">Icon（高亮切換）</option>
+              </select>
+              <button
+                id="brand2BgToggleBtn"
+                type="button"
+                class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+              >
+                去背
+              </button>
+              <label class="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">
+                <span>上傳圖檔</span>
+                <input id="brand2Input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-14 rounded-lg border border-slate-200 checkerboard-bg flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img
+                id="brand2PreviewImg"
+                src="https://placehold.co/120x96/0f172a/38bdf8?text=BRAND+B"
+                alt="第2個預覽"
+                onerror="this.src='https://placehold.co/120x96/0f172a/38bdf8?text=BRAND+B'"
+                class="max-w-full max-h-full object-contain"
+              />
+            </div>
+
+            <div class="flex-1 space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="brand2Text" class="block text-[11px] font-medium text-slate-500">下方文案</label>
+                <span class="text-[11px] text-amber-700">提醒：文案5字內</span>
+              </div>
+              <input
+                id="brand2Text"
+                type="text"
+                value="逛逛去"
+                placeholder="文案5字內"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>尺寸微調</span>
+              <span id="brand2ScaleVal" class="font-semibold text-slate-700">100%</span>
+            </div>
+            <input
+              id="brand2Scale"
+              type="range"
+              min="30"
+              max="200"
+              value="100"
+              class="w-full accent-rose-600 cursor-pointer"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>左右微調</span>
+                <span id="brand2OffsetXVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand2OffsetX"
+                type="range"
+                min="-40"
+                max="40"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>上下微調</span>
+                <span id="brand2OffsetYVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand2OffsetY"
+                type="range"
+                min="-30"
+                max="30"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 槽位 3（5欄時顯示） -->
+        <div id="brand3Card" class="hidden rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">第 3 個（品牌 Logo / Icon）</span>
+            <div class="flex items-center gap-1.5">
+              <select
+                id="brand3TypeSelect"
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
+              >
+                <option value="icon" selected>Icon（高亮切換）</option>
+                <option value="logo">品牌 Logo（原色）</option>
+              </select>
+              <button
+                id="brand3BgToggleBtn"
+                type="button"
+                class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+              >
+                去背
+              </button>
+              <label class="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">
+                <span>上傳圖檔</span>
+                <input id="brand3Input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-14 rounded-lg border border-slate-200 checkerboard-bg flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img
+                id="brand3PreviewImg"
+                src="https://placehold.co/120x96/f1f5f9/d0011b?text=ICON+3"
+                alt="第3個預覽"
+                onerror="this.src='https://placehold.co/120x96/f1f5f9/d0011b?text=ICON+3'"
+                class="max-w-full max-h-full object-contain"
+              />
+            </div>
+
+            <div class="flex-1 space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="brand3Text" class="block text-[11px] font-medium text-slate-500">下方文案</label>
+                <span class="text-[11px] text-amber-700">提醒：文案5字內</span>
+              </div>
+              <input
+                id="brand3Text"
+                type="text"
+                value="逛逛去"
+                placeholder="文案5字內"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>尺寸微調</span>
+              <span id="brand3ScaleVal" class="font-semibold text-slate-700">100%</span>
+            </div>
+            <input
+              id="brand3Scale"
+              type="range"
+              min="30"
+              max="200"
+              value="100"
+              class="w-full accent-rose-600 cursor-pointer"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>左右微調</span>
+                <span id="brand3OffsetXVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand3OffsetX"
+                type="range"
+                min="-40"
+                max="40"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>上下微調</span>
+                <span id="brand3OffsetYVal" class="font-semibold text-slate-700">0px</span>
+              </div>
+              <input
+                id="brand3OffsetY"
+                type="range"
+                min="-30"
+                max="30"
+                value="0"
+                class="w-full accent-rose-600 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側即時預覽與匯出區（7 欄） -->
+    <section class="lg:col-span-7 space-y-5">
+      <div id="dynamicCanvasesContainer" class="space-y-5"></div>
+
+      <!-- 規範摘要與檢核卡片 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+        <h3 class="text-sm font-bold text-slate-900">APP 吸底圖規格檢核</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl text-xs text-slate-600">
+          <div>匯出尺寸：<strong class="text-slate-800">1200 × 150 px</strong></div>
+          <div>吸底條高度：<strong class="text-slate-800">130 px（含上方陰影預留）</strong></div>
+          <div>超品日 Logo：<strong class="text-slate-800">等比不變形</strong></div>
+          <div>文件 Icon：<strong class="text-slate-800">等比不變形</strong></div>
+          <div>文案字級：<strong class="text-slate-800">22pt</strong></div>
+          <div>字距設定：<strong class="text-slate-800">0（齊中對齊）</strong></div>
+        </div>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-600 font-bold">✓</span>
+            <span>支援 3／4／5 欄切換，中間可放品牌 Logo（原色）或 Icon（高亮切換 `#d0011b`／`#717171`）。</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-600 font-bold">✓</span>
+            <span>文案使用 22pt、字距 0，與 ICON 齊中對齊並完整匯出 1200×150px PNG。</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * 蝦皮 APP 吸底圖產生器 - 核心邏輯與渲染引擎
+     * 嚴格依 APP 規範：
+     * - 背景 1200x130px，與上邊框間距 20px，陰影：黑不透明 15%，角度 -90°，間距 5px，尺寸 5px
+     * - LOGO/ICON：等比縮放不變形，與預設品牌 Logo 相同垂直位置與視覺量感
+     * - 文案：22pt 等效字級，字距 0，與 ICON 齊中對齊，完整落在 130px 背景內不掉出
+     * =========================================================================
+     */
+
+    const SPEC = {
+      BANNER_WIDTH: 1200,
+      BANNER_HEIGHT: 130,
+      SHADOW_TOP_SPACE: 20,      // 與上邊框間距 20px
+      EXPORT_WIDTH: 1200,
+      EXPORT_HEIGHT: 150,        // 20px (top shadow margin) + 130px (banner height)
+      SLOT_BOX_W: 156,           // 放大品牌 Logo 基準寬度
+      SLOT_BOX_H: 76,            // 放大品牌 Logo 基準高度
+      SUPER_LOGO_W: 184,         // 縮小超品日 Logo 寬度
+      SUPER_LOGO_H: 58,          // 縮小超品日 Logo 高度，維持清晰比例
+      SUPER_LOGO_X_3COL: 192,    // 3欄時超品日 Logo 水平起點
+      SUPER_LOGO_X_4COL: 128,    // 4欄時超品日 Logo 水平起點
+      FILE_ICON_W: 54,           // 微調文件 icon 寬度（1:1 等比）
+      FILE_ICON_H: 54,           // 微調文件 icon 高度（1:1 等比）
+      FILE_ICON_X_3COL: 930,     // 3欄時文件 icon 水平起點
+      FILE_ICON_X_4COL: 1022,    // 4欄時文件 icon 水平起點
+      TOP_PADDING: 10,           // 規範：頂部留白 10px
+      GAP_ICON_TO_TEXT: 13,      // 規範：圖文間距 13px
+      BOTTOM_PADDING: 10,        // 規範：底部留白 10px
+      MIN_HORIZONTAL_GAP: 56,    // 每個間距 > 56px 並等距
+      DEFAULT_FONT_SIZE_PX: 29,  // 22pt 等效像素字級（22 * 96 / 72 ≈ 29px）
+      CN_FONT_WEIGHT: 500,       // 依 ShopeeNotoSans (content) Medium 維持 Medium 粗細
+      EN_FONT_WEIGHT: 500,       // 依 ShopeeNotoSans (content) Medium 維持 Medium 粗細
+      CN_FONT_FAMILY: 'Noto Sans TC',
+      EN_FONT_FAMILY: 'Inter',
+      COLOR_ACTIVE: '#d0011b',
+      COLOR_INACTIVE: '#717171',
+      COLOR_BG: '#ffffff',
+      SHADOW_COLOR: 'rgba(0, 0, 0, 0.14)',
+      SHADOW_BLUR: 5,
+      SHADOW_OFFSET_X: 0,
+      SHADOW_OFFSET_Y: -5
+    };
+
+    const STORAGE_KEY = 'shopee_sticky_banner_state_v2';
+
+    const state = {
+      columnCount: 3,
+      showGuides: false,
+      rightActionText: '活動說明',
+      superLogoImg: null,
+      superLogoDataUrl: '',
+      fileIconImg: null,
+      fileIconDataUrl: '',
+      brand1: {
+        img: null,
+        processedImg: null,
+        processedDataUrl: '',
+        dataUrl: '',
+        useAutoBgRemove: false,
+        kind: 'logo',
+        text: '逛逛去',
+        scale: 100,
+        offsetX: 0,
+        offsetY: 0
+      },
+      brand2: {
+        img: null,
+        processedImg: null,
+        processedDataUrl: '',
+        dataUrl: '',
+        useAutoBgRemove: false,
+        kind: 'logo',
+        text: '逛逛去',
+        scale: 100,
+        offsetX: 0,
+        offsetY: 0
+      },
+      brand3: {
+        img: null,
+        processedImg: null,
+        processedDataUrl: '',
+        dataUrl: '',
+        useAutoBgRemove: false,
+        kind: 'icon',
+        text: '逛逛去',
+        scale: 100,
+        offsetX: 0,
+        offsetY: 0
+      }
+    };
+
+    function saveStateToStorage() {
+      try {
+        const payload = {
+          columnCount: state.columnCount,
+          rightActionText: state.rightActionText,
+          superLogoDataUrl: state.superLogoDataUrl || '',
+          fileIconDataUrl: state.fileIconDataUrl || '',
+          brand1: {
+            dataUrl: state.brand1.dataUrl || '',
+            useAutoBgRemove: state.brand1.useAutoBgRemove,
+            kind: state.brand1.kind,
+            text: state.brand1.text,
+            scale: state.brand1.scale,
+            offsetX: state.brand1.offsetX,
+            offsetY: state.brand1.offsetY
+          },
+          brand2: {
+            dataUrl: state.brand2.dataUrl || '',
+            useAutoBgRemove: state.brand2.useAutoBgRemove,
+            kind: state.brand2.kind,
+            text: state.brand2.text,
+            scale: state.brand2.scale,
+            offsetX: state.brand2.offsetX,
+            offsetY: state.brand2.offsetY
+          },
+          brand3: {
+            dataUrl: state.brand3.dataUrl || '',
+            useAutoBgRemove: state.brand3.useAutoBgRemove,
+            kind: state.brand3.kind,
+            text: state.brand3.text,
+            scale: state.brand3.scale,
+            offsetX: state.brand3.offsetX,
+            offsetY: state.brand3.offsetY
+          }
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('儲存狀態失敗：', err);
+      }
+    }
+
+    /**
+     * 取得目前所有高亮版本清單（統一使用 APP_1、APP_2... 編號格式）
+     */
+    function getHighlightVariants() {
+      const midItems =
+        state.columnCount === 5
+          ? [state.brand1, state.brand2, state.brand3]
+          : state.columnCount === 4
+          ? [state.brand1, state.brand2]
+          : [state.brand1];
+
+      const variants = [
+        {
+          index: 1,
+          code: 'APP_1',
+          fileName: '吸底APP_1.png',
+          title: '主會場亮版',
+          highlightTarget: 'super',
+          highlightMidIndex: -1,
+          description:
+            '超品日 Logo ＋「主會場」為 #d0011b；品牌 Logo 維持原色；其餘圖示與文字為 #717171。'
+        }
+      ];
+
+      midItems.forEach((item, idx) => {
+        if (item.kind === 'icon') {
+          const nextNum = variants.length + 1;
+          variants.push({
+            index: nextNum,
+            code: `APP_${nextNum}`,
+            fileName: `吸底APP_${nextNum}.png`,
+            title: `第 ${idx + 1} 個 Icon 亮版`,
+            highlightTarget: 'mid',
+            highlightMidIndex: idx,
+            description: `第 ${idx + 1} 個 Icon ＋ 下方文案為 #d0011b；品牌 Logo 維持原色；其餘圖示與文字為 #717171。`
+          });
+        }
+      });
+
+      const lastNum = variants.length + 1;
+      variants.push({
+        index: lastNum,
+        code: `APP_${lastNum}`,
+        fileName: `吸底APP_${lastNum}.png`,
+        title: `${state.rightActionText || '活動說明'}亮版`,
+        highlightTarget: 'file',
+        highlightMidIndex: -1,
+        description: `文件夾 Icon ＋「${state.rightActionText || '活動說明'}」為 #d0011b；品牌 Logo 維持原色；其餘圖示與文字為 #717171。`
+      });
+
+      return variants;
+    }
+
+    /**
+     * 依目標框等比縮放圖片尺寸（不變形）
+     */
+    function computeContainSize(srcW, srcH, maxW, maxH) {
+      if (!srcW || !srcH || !maxW || !maxH) {
+        return { width: maxW || 64, height: maxH || 64 };
+      }
+      const ratio = Math.min(maxW / srcW, maxH / srcH);
+      return {
+        width: Math.max(1, srcW * ratio),
+        height: Math.max(1, srcH * ratio)
+      };
+    }
+
+    /**
+     * 依品牌 Logo 基準框與縮放百分比（30% ~ 200%）計算尺寸
+     */
+    function computeBaseFitSize(srcW, srcH, scalePercent = 100) {
+      const fitted = computeContainSize(srcW, srcH, SPEC.SLOT_BOX_W, SPEC.SLOT_BOX_H);
+      const factor = (Number(scalePercent) || 100) / 100;
+      return {
+        width: fitted.width * factor,
+        height: fitted.height * factor
+      };
+    }
+
+    /**
+     * 將單色圖示著色為指定色碼
+     */
+    function tintImage(img, hexColor) {
+      try {
+        const w = img.naturalWidth || img.width || 120;
+        const h = img.naturalHeight || img.height || 120;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        if (!octx) return img;
+        octx.clearRect(0, 0, w, h);
+        octx.drawImage(img, 0, 0, w, h);
+        octx.globalCompositeOperation = 'source-in';
+        octx.fillStyle = hexColor;
+        octx.fillRect(0, 0, w, h);
+        return off;
+      } catch (err) {
+        return img;
+      }
+    }
+
+    /**
+     * 針對品牌 Logo 進行白底／外圍淺色背景去背並轉為透明 PNG 圖片物件
+     */
+    function removeBackgroundToImage(img, callback) {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          if (typeof callback === 'function') callback(img, img.src || '');
+          return;
+        }
+
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        if (!octx) {
+          if (typeof callback === 'function') callback(img, img.src || '');
+          return;
+        }
+
+        octx.drawImage(img, 0, 0, w, h);
+        const imgData = octx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        const isNearLightOrFlatBg = (idx) => {
+          const a = data[idx + 3];
+          if (a === 0) return true;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          return r >= 198 && g >= 198 && b >= 198 && (maxC - minC) <= 38;
+        };
+
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let head = 0;
+        let tail = 0;
+
+        const pushIfBg = (x, y) => {
+          if (x < 0 || x >= w || y < 0 || y >= h) return;
+          const p = y * w + x;
+          if (visited[p]) return;
+          if (isNearLightOrFlatBg(p * 4)) {
+            visited[p] = 1;
+            queue[tail++] = p;
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          pushIfBg(x, 0);
+          pushIfBg(x, 1);
+          pushIfBg(x, h - 1);
+          pushIfBg(x, h - 2);
+        }
+        for (let y = 0; y < h; y++) {
+          pushIfBg(0, y);
+          pushIfBg(1, y);
+          pushIfBg(w - 1, y);
+          pushIfBg(w - 2, y);
+        }
+
+        while (head < tail) {
+          const p = queue[head++];
+          const x = p % w;
+          const y = (p - x) / w;
+          pushIfBg(x - 1, y);
+          pushIfBg(x + 1, y);
+          pushIfBg(x, y - 1);
+          pushIfBg(x, y + 1);
+        }
+
+        const corners = [
+          [0, 0],
+          [w - 1, 0],
+          [0, h - 1],
+          [w - 1, h - 1]
+        ];
+        for (const [cx, cy] of corners) {
+          const p = cy * w + cx;
+          if (isNearLightOrFlatBg(p * 4) && !visited[p]) {
+            visited[p] = 1;
+            queue[tail++] = p;
+            while (head < tail) {
+              const cur = queue[head++];
+              const x = cur % w;
+              const y = (cur - x) / w;
+              pushIfBg(x - 1, y);
+              pushIfBg(x + 1, y);
+              pushIfBg(x, y - 1);
+              pushIfBg(x, y + 1);
+            }
+          }
+        }
+
+        for (let p = 0; p < w * h; p++) {
+          const idx = p * 4;
+          if (visited[p]) {
+            data[idx + 3] = 0;
+          } else {
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            if (r >= 218 && g >= 218 && b >= 218 && (maxC - minC) <= 26) {
+              data[idx + 3] = 0;
+            }
+          }
+        }
+
+        octx.putImageData(imgData, 0, 0);
+        const outUrl = off.toDataURL('image/png');
+        const outImg = new Image();
+        outImg.onload = () => {
+          if (typeof callback === 'function') callback(outImg, outUrl);
+        };
+        outImg.onerror = () => {
+          if (typeof callback === 'function') callback(off, outUrl);
+        };
+        outImg.src = outUrl;
+      } catch (err) {
+        console.warn('去背處理失敗：', err);
+        if (typeof callback === 'function') callback(img, img.src || '');
+      }
+    }
+
+    /**
+     * 繪製置中混合中英數字文案（字距 0、22pt 等效字級）
+     */
+    function drawMixedCenteredText(ctx, text, centerX, baselineY, fontSizePx, color) {
+      if (!text) return;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+
+      const chars = Array.from(String(text));
+      const segments = [];
+
+      for (const ch of chars) {
+        const isAscii = /^[\x00-\x7F]$/.test(ch);
+      const weight = isAscii ? SPEC.EN_FONT_WEIGHT : SPEC.CN_FONT_WEIGHT;
+      const fontStr = `${weight} ${fontSizePx}px "ShopeeNotoSans (content) Medium", "ShopeeFont", "ShopeeNotoSans", "${SPEC.EN_FONT_FAMILY}", "${SPEC.CN_FONT_FAMILY}", sans-serif`;
+      ctx.font = fontStr;
+        const width = ctx.measureText(ch).width;
+        segments.push({ ch, fontStr, width });
+      }
+
+      const totalWidth = segments.reduce((sum, s) => sum + s.width, 0);
+      let curX = centerX - totalWidth / 2;
+
+      for (const seg of segments) {
+        ctx.font = seg.fontStr;
+        ctx.fillText(seg.ch, curX, baselineY);
+        curX += seg.width;
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製輔助線
+     */
+    function drawGuides(ctx, bannerTopY, iconCenterY, textBaselineY, slots) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.75)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+
+      ctx.beginPath();
+      ctx.moveTo(0, bannerTopY);
+      ctx.lineTo(SPEC.EXPORT_WIDTH, bannerTopY);
+      ctx.moveTo(0, bannerTopY + SPEC.BANNER_HEIGHT);
+      ctx.lineTo(SPEC.EXPORT_WIDTH, bannerTopY + SPEC.BANNER_HEIGHT);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(0, iconCenterY);
+      ctx.lineTo(SPEC.EXPORT_WIDTH, iconCenterY);
+      ctx.moveTo(0, textBaselineY);
+      ctx.lineTo(SPEC.EXPORT_WIDTH, textBaselineY);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.55)';
+      for (const cx of slots) {
+        ctx.beginPath();
+        ctx.moveTo(cx, 0);
+        ctx.lineTo(cx, SPEC.EXPORT_HEIGHT);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 處理檔案上傳並轉為同源 HTMLImageElement
+     */
+    function handleFileUpload(inputEl, onLoaded) {
+      if (!inputEl) return;
+      inputEl.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target && ev.target.result ? String(ev.target.result) : '';
+          if (!dataUrl) return;
+          const img = new Image();
+          img.onload = () => {
+            if (typeof onLoaded === 'function') {
+              onLoaded(img, dataUrl);
+            }
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+        inputEl.value = '';
+      });
+    }
+
+    /**
+     * 渲染單張吸底圖 Canvas（尺寸 1200 x 150 px）
+     */
+    function renderBannerCanvas(canvas, variantConfig) {
+      if (!canvas || !variantConfig) return;
+      canvas.width = SPEC.EXPORT_WIDTH;
+      canvas.height = SPEC.EXPORT_HEIGHT;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, SPEC.EXPORT_WIDTH, SPEC.EXPORT_HEIGHT);
+
+      const bannerTopY = SPEC.SHADOW_TOP_SPACE;
+      const bannerH = SPEC.BANNER_HEIGHT;
+      const bannerBottomY = bannerTopY + bannerH;
+
+      // 1. 繪製 1200 x 130 實心白色吸底條與上方陰影
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.shadowColor = SPEC.SHADOW_COLOR;
+      ctx.shadowBlur = SPEC.SHADOW_BLUR;
+      ctx.shadowOffsetX = SPEC.SHADOW_OFFSET_X;
+      ctx.shadowOffsetY = SPEC.SHADOW_OFFSET_Y;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, bannerTopY, SPEC.EXPORT_WIDTH, bannerH);
+      ctx.restore();
+
+      ctx.globalAlpha = 1;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      // 2. 計算垂直定位（文字基準線再往下移 1px，維持圖文間距不變）
+      const fontSize = SPEC.DEFAULT_FONT_SIZE_PX;
+      const textBaselineY = bannerBottomY - SPEC.BOTTOM_PADDING - 12;
+      const iconCenterY = bannerTopY + 48;
+
+      // 3. 計算固定兩側欄位與中間欄位中心點（支援 3 / 4 / 5 欄）
+      const colCount = state.columnCount;
+      const isFourCol = colCount === 4;
+      const isFiveCol = colCount === 5;
+      const horizontalShiftX = -16;
+      const leftSideNudgeX = isFourCol ? 25 : isFiveCol ? 0 : 6;
+      const rightSideNudgeX = isFourCol ? 0 : isFiveCol ? 0 : -6;
+      const superBaseX = isFiveCol ? 156 : isFourCol ? 192 : 268;
+      const fileBaseX = isFiveCol ? 1044 : isFourCol ? 1008 : 932;
+      const superCenterX = superBaseX + horizontalShiftX + leftSideNudgeX;
+      const fileCenterX = fileBaseX + (isFiveCol ? 0 : 50) + horizontalShiftX + rightSideNudgeX;
+
+      const brandCenterShiftX = isFourCol ? 25 : 0;
+      const spanStart = superBaseX + horizontalShiftX;
+      const spanEnd = fileBaseX + (isFiveCol ? 0 : 50) + horizontalShiftX;
+      const brandSlots = isFiveCol
+        ? (() => {
+            // 5 欄整體以 1200px 畫布中心略偏右微調，維持 5 欄等距分布
+            const fiveColPitch = 216;
+            const fiveColShiftX = 12;
+            const centerIndex = 2;
+            const allFiveCenters = [0, 1, 2, 3, 4].map(
+              (i) => SPEC.BANNER_WIDTH / 2 + fiveColShiftX + (i - centerIndex) * fiveColPitch
+            );
+            return [allFiveCenters[1], allFiveCenters[2], allFiveCenters[3]];
+          })()
+        : isFourCol
+        ? [
+            spanStart + ((spanEnd - spanStart) * 1) / 3 + brandCenterShiftX,
+            spanStart + ((spanEnd - spanStart) * 2) / 3 + brandCenterShiftX
+          ]
+        : [(superCenterX + fileCenterX) / 2];
+
+      const effectiveSuperCenterX = isFiveCol
+        ? SPEC.BANNER_WIDTH / 2 + 12 - 216 * 2
+        : superCenterX;
+      const effectiveFileCenterX = isFiveCol
+        ? SPEC.BANNER_WIDTH / 2 + 12 + 216 * 2
+        : fileCenterX;
+
+      // 4. 繪製最左側「超品日 Logo」＋「主會場」
+      const isSuperHighlighted = variantConfig.highlightTarget === 'super';
+      const superColor = isSuperHighlighted ? SPEC.COLOR_ACTIVE : SPEC.COLOR_INACTIVE;
+
+      if (state.superLogoImg) {
+        const natW = state.superLogoImg.naturalWidth || state.superLogoImg.width || 360;
+        const natH = state.superLogoImg.naturalHeight || state.superLogoImg.height || 120;
+        const fitted = computeContainSize(natW, natH, SPEC.SUPER_LOGO_W, SPEC.SUPER_LOGO_H);
+        const tintedSuper = tintImage(state.superLogoImg, superColor);
+        ctx.drawImage(
+          tintedSuper,
+          effectiveSuperCenterX - fitted.width / 2,
+          iconCenterY - fitted.height / 2 - 8,
+          fitted.width,
+          fitted.height
+        );
+      }
+
+      drawMixedCenteredText(
+        ctx,
+        '主會場',
+        effectiveSuperCenterX,
+        textBaselineY,
+        fontSize,
+        superColor
+      );
+
+      // 5. 繪製中間項目（品牌 Logo 維持原色；Icon 依高亮狀態切換 #d0011b 或 #717171）
+      const brandsToDraw = isFiveCol
+        ? [state.brand1, state.brand2, state.brand3]
+        : isFourCol
+        ? [state.brand1, state.brand2]
+        : [state.brand1];
+
+      brandsToDraw.forEach((brandItem, idx) => {
+        const cx = brandSlots[idx];
+        const drawCx = cx + (Number(brandItem.offsetX) || 0);
+        const drawCy = iconCenterY + (Number(brandItem.offsetY) || 0) - 8;
+        const activeImg =
+          brandItem.useAutoBgRemove && brandItem.processedImg
+            ? brandItem.processedImg
+            : brandItem.img;
+
+        const isMidIconHighlighted =
+          brandItem.kind === 'icon' &&
+          variantConfig.highlightTarget === 'mid' &&
+          variantConfig.highlightMidIndex === idx;
+
+        const midTextColor =
+          brandItem.kind === 'icon'
+            ? isMidIconHighlighted
+              ? SPEC.COLOR_ACTIVE
+              : SPEC.COLOR_INACTIVE
+            : SPEC.COLOR_INACTIVE;
+
+        if (activeImg) {
+          const natW = activeImg.naturalWidth || activeImg.width || 120;
+          const natH = activeImg.naturalHeight || activeImg.height || 96;
+          const fitted = computeBaseFitSize(natW, natH, brandItem.scale);
+          const maxAllowedH = bannerH - fontSize - SPEC.GAP_ICON_TO_TEXT - 8;
+          const finalScale = fitted.height > maxAllowedH ? maxAllowedH / fitted.height : 1;
+          const drawW = fitted.width * finalScale;
+          const drawH = fitted.height * finalScale;
+
+          const drawSource =
+            brandItem.kind === 'icon'
+              ? tintImage(
+                  activeImg,
+                  isMidIconHighlighted ? SPEC.COLOR_ACTIVE : SPEC.COLOR_INACTIVE
+                )
+              : activeImg;
+
+          ctx.drawImage(
+            drawSource,
+            drawCx - drawW / 2,
+            drawCy - drawH / 2,
+            drawW,
+            drawH
+          );
+        }
+
+        drawMixedCenteredText(
+          ctx,
+          brandItem.text || '',
+          cx,
+          textBaselineY,
+          fontSize,
+          midTextColor
+        );
+      });
+
+      // 6. 繪製最右側「文件夾 Icon」＋「活動說明／活動詳情／自訂文案」
+      const isFileHighlighted = variantConfig.highlightTarget === 'file';
+      const fileColor = isFileHighlighted ? SPEC.COLOR_ACTIVE : SPEC.COLOR_INACTIVE;
+
+      if (state.fileIconImg) {
+        const natW = state.fileIconImg.naturalWidth || state.fileIconImg.width || 64;
+        const natH = state.fileIconImg.naturalHeight || state.fileIconImg.height || 72;
+        const fitted = computeContainSize(natW, natH, SPEC.FILE_ICON_W, SPEC.FILE_ICON_H);
+        const tintedFile = tintImage(state.fileIconImg, fileColor);
+        ctx.drawImage(
+          tintedFile,
+          effectiveFileCenterX - fitted.width / 2,
+          iconCenterY - fitted.height / 2 - 8,
+          fitted.width,
+          fitted.height
+        );
+      }
+
+      drawMixedCenteredText(
+        ctx,
+        state.rightActionText || '活動說明',
+        effectiveFileCenterX,
+        textBaselineY,
+        fontSize,
+        fileColor
+      );
+
+      // 7. 繪製輔助線（若啟用）
+      if (state.showGuides) {
+        const allSlots = [effectiveSuperCenterX, ...brandSlots, effectiveFileCenterX];
+        drawGuides(ctx, bannerTopY, iconCenterY, textBaselineY, allSlots);
+      }
+    }
+
+    /**
+     * 更新下載狀態提示文字（避免使用 alert）
+     */
+    function setDownloadStatus(msg, isError = false, showStandaloneBtn = false) {
+      const el = document.getElementById('downloadStatusMsg');
+      const openTabBtn = document.getElementById('openStandaloneTabBtn');
+      if (el) {
+        el.textContent = msg || '';
+        el.className = isError
+          ? 'inline-block text-xs font-medium text-rose-600 max-w-xs truncate'
+          : 'inline-block text-xs text-emerald-700 font-medium max-w-xs truncate';
+      }
+      if (openTabBtn) {
+        openTabBtn.classList.toggle('hidden', !showStandaloneBtn);
+      }
+    }
+
+    /**
+     * 在獨立新分頁開啟目前完整單一 HTML，以解除內嵌預覽視窗對資料夾選擇的限制
+     */
+    function openInStandaloneTab() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          setDownloadStatus('瀏覽器阻擋了新分頁，請允許彈出視窗或直接下載 HTML 檔開啟', true, false);
+        } else {
+          setDownloadStatus('已於新分頁開啟，請在新分頁點選下載選擇儲存資料夾');
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      } catch (err) {
+        console.warn('開啟獨立分頁失敗：', err);
+        setDownloadStatus('無法開啟新分頁，請改用本機開啟 HTML 檔', true, false);
+      }
+    }
+
+    /**
+     * 取得使用者選擇的目標資料夾 Handle（僅使用資料夾選擇，不使用一般下載）
+     */
+    async function pickTargetDirectory() {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        return {
+          dirHandle: null,
+          aborted: false,
+          reason: '此瀏覽器不支援資料夾選擇，請改用 Chrome / Edge 或開新分頁',
+          showStandaloneBtn: true
+        };
+      }
+
+      try {
+        const dirHandle = await window.showDirectoryPicker({
+          mode: 'readwrite'
+        });
+        return { dirHandle, aborted: false };
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return { dirHandle: null, aborted: true };
+        }
+        const isEmbeddedFrame = window.self !== window.top;
+        return {
+          dirHandle: null,
+          aborted: false,
+          reason: isEmbeddedFrame
+            ? '目前在預覽視窗中無法跳出選資料夾，請點「開新分頁選資料夾」'
+            : '無法開啟資料夾選擇視窗，請確認瀏覽器權限',
+          showStandaloneBtn: isEmbeddedFrame
+        };
+      }
+    }
+
+    /**
+     * 將 Blob 寫入指定資料夾的檔案中
+     */
+    async function writeBlobToDirectory(dirHandle, filename, blob) {
+      const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    }
+
+    /**
+     * 下載指定 Canvas 為 PNG（僅透過選擇的資料夾儲存，不做一般下載）
+     */
+    async function downloadCanvasAsPng(canvas, filename) {
+      if (!canvas) return;
+      try {
+        const blob = await new Promise((resolve) => {
+          canvas.toBlob((b) => resolve(b), 'image/png');
+        });
+        if (!blob) {
+          setDownloadStatus('產生 PNG 失敗，請重試', true);
+          return;
+        }
+
+        const picked = await pickTargetDirectory();
+        if (picked.aborted) {
+          setDownloadStatus('已取消選擇資料夾');
+          return;
+        }
+
+        if (!picked.dirHandle) {
+          setDownloadStatus(picked.reason || '無法選擇儲存資料夾', true, Boolean(picked.showStandaloneBtn));
+          return;
+        }
+
+        await writeBlobToDirectory(picked.dirHandle, filename, blob);
+        setDownloadStatus(`已存至「${picked.dirHandle.name} / ${filename}」`, false, false);
+      } catch (err) {
+        console.warn('儲存至資料夾失敗：', err);
+        setDownloadStatus('寫入資料夾失敗，請檢查資料夾權限後再試', true);
+      }
+    }
+
+    /**
+     * 一次儲存所有高亮版本的 PNG 至使用者選擇的同一個資料夾（不做一般下載）
+     */
+    async function downloadAllVariants() {
+      const variants = getHighlightVariants();
+      if (!variants.length) return;
+
+      try {
+        const picked = await pickTargetDirectory();
+        if (picked.aborted) {
+          setDownloadStatus('已取消選擇資料夾');
+          return;
+        }
+
+        if (!picked.dirHandle) {
+          setDownloadStatus(picked.reason || '無法選擇儲存資料夾', true, Boolean(picked.showStandaloneBtn));
+          return;
+        }
+
+        let savedCount = 0;
+        for (const v of variants) {
+          const canvas = document.getElementById(`canvas_${v.code}`);
+          if (!canvas) continue;
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+          if (!blob) continue;
+          await writeBlobToDirectory(picked.dirHandle, v.fileName, blob);
+        savedCount += 1;
+      }
+      setDownloadStatus(`已將 ${savedCount} 張圖片存至「${picked.dirHandle.name}」`, false, false);
+    } catch (err) {
+      console.warn('批次儲存至資料夾失敗：', err);
+      setDownloadStatus('批次寫入資料夾失敗，請檢查資料夾權限後再試', true);
+    }
+  }
+
+  function loadStateFromStorage(onDone) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+        const saved = JSON.parse(raw);
+        if (saved.columnCount === 3 || saved.columnCount === 4 || saved.columnCount === 5) {
+          state.columnCount = saved.columnCount;
+        }
+        if (typeof saved.rightActionText === 'string' && saved.rightActionText) {
+          state.rightActionText = saved.rightActionText;
+        }
+
+        const pendingImgs = [];
+        const queueImg = (dataUrl, applyFn) => {
+          if (!dataUrl) return;
+          pendingImgs.push(
+            new Promise((resolve) => {
+              const img = new Image();
+              img.onload = () => {
+                applyFn(img, dataUrl);
+                resolve();
+              };
+              img.onerror = () => resolve();
+              img.src = dataUrl;
+            })
+          );
+        };
+
+        if (saved.superLogoDataUrl) {
+          queueImg(saved.superLogoDataUrl, (img, url) => {
+            state.superLogoImg = img;
+            state.superLogoDataUrl = url;
+          });
+        }
+
+        if (saved.fileIconDataUrl) {
+          queueImg(saved.fileIconDataUrl, (img, url) => {
+            state.fileIconImg = img;
+            state.fileIconDataUrl = url;
+          });
+        }
+
+        ['brand1', 'brand2', 'brand3'].forEach((key, idx) => {
+          const itemSaved = saved[key];
+          if (!itemSaved) return;
+          const target = state[key];
+          target.text = typeof itemSaved.text === 'string' ? itemSaved.text : '逛逛去';
+          target.scale = Number(itemSaved.scale) || 100;
+          target.offsetX = Number(itemSaved.offsetX) || 0;
+          target.offsetY = Number(itemSaved.offsetY) || 0;
+          target.useAutoBgRemove = Boolean(itemSaved.useAutoBgRemove);
+          target.kind = itemSaved.kind === 'icon' || itemSaved.kind === 'logo' ? itemSaved.kind : (idx === 2 ? 'icon' : 'logo');
+          if (itemSaved.dataUrl) {
+            queueImg(itemSaved.dataUrl, (img, url) => {
+              target.img = img;
+              target.dataUrl = url;
+              if (target.useAutoBgRemove) {
+                removeBackgroundToImage(img, (pImg, pUrl) => {
+                  target.processedImg = pImg;
+                  target.processedDataUrl = pUrl;
+                });
+              }
+            });
+          }
+        });
+
+        Promise.all(pendingImgs).then(() => {
+          if (typeof onDone === 'function') onDone();
+        });
+      } catch (err) {
+        console.warn('載入儲存狀態失敗：', err);
+        if (typeof onDone === 'function') onDone();
+      }
+    }
+
+    /**
+     * 綁定所有控制項與畫布事件
+     */
+    function bindEvents() {
+      document.getElementById('openStandaloneTabBtn')?.addEventListener('click', () => {
+        openInStandaloneTab();
+      });
+
+      document.getElementById('toggleGuidesBtn')?.addEventListener('click', () => {
+        state.showGuides = !state.showGuides;
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('col3Btn')?.addEventListener('click', () => {
+        state.columnCount = 3;
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('col4Btn')?.addEventListener('click', () => {
+        state.columnCount = 4;
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('col5Btn')?.addEventListener('click', () => {
+        state.columnCount = 5;
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      handleFileUpload(document.getElementById('superLogoInput'), (img, dataUrl) => {
+        state.superLogoImg = img;
+        state.superLogoDataUrl = dataUrl;
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('resetSuperLogoBtn')?.addEventListener('click', () => {
+        state.superLogoImg = null;
+        state.superLogoDataUrl = '';
+        saveStateToStorage();
+        initDefaultAssets(() => {
+          syncControlsUI();
+          renderAll();
+        });
+      });
+
+      document.getElementById('rightActionSelect')?.addEventListener('change', (e) => {
+        state.rightActionText = e.target.value || '活動說明';
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('rightActionText')?.addEventListener('input', (e) => {
+        state.rightActionText = e.target.value;
+        saveStateToStorage();
+        renderAll();
+      });
+
+      handleFileUpload(document.getElementById('fileIconInput'), (img, dataUrl) => {
+        state.fileIconImg = img;
+        state.fileIconDataUrl = dataUrl;
+        saveStateToStorage();
+        syncControlsUI();
+        renderAll();
+      });
+
+      document.getElementById('resetFileIconBtn')?.addEventListener('click', () => {
+        state.fileIconImg = null;
+        state.fileIconDataUrl = '';
+        saveStateToStorage();
+        initDefaultAssets(() => {
+          syncControlsUI();
+          renderAll();
+        });
+      });
+
+      ['brand1', 'brand2', 'brand3'].forEach((key, idx) => {
+        const num = idx + 1;
+        const target = state[key];
+
+        document.getElementById(`${key}TypeSelect`)?.addEventListener('change', (e) => {
+          target.kind = e.target.value === 'icon' ? 'icon' : 'logo';
+          saveStateToStorage();
+          syncControlsUI();
+          renderAll();
+        });
+
+        document.getElementById(`${key}Text`)?.addEventListener('input', (e) => {
+          target.text = e.target.value;
+          saveStateToStorage();
+          renderAll();
+        });
+
+        document.getElementById(`${key}Scale`)?.addEventListener('input', (e) => {
+          target.scale = Number(e.target.value) || 100;
+          saveStateToStorage();
+          renderAll();
+        });
+
+        document.getElementById(`${key}OffsetX`)?.addEventListener('input', (e) => {
+          target.offsetX = Number(e.target.value) || 0;
+          saveStateToStorage();
+          renderAll();
+        });
+
+        document.getElementById(`${key}OffsetY`)?.addEventListener('input', (e) => {
+          target.offsetY = Number(e.target.value) || 0;
+          saveStateToStorage();
+          renderAll();
+        });
+
+        handleFileUpload(document.getElementById(`${key}Input`), (img, dataUrl) => {
+          target.img = img;
+          target.dataUrl = dataUrl;
+          target.processedImg = null;
+          target.processedDataUrl = '';
+          target.useAutoBgRemove = false;
+          target.offsetX = 0;
+          target.offsetY = 0;
+          saveStateToStorage();
+          syncControlsUI();
+          renderAll();
+        });
+
+        document.getElementById(`${key}BgToggleBtn`)?.addEventListener('click', () => {
+          if (!target.img) return;
+          target.useAutoBgRemove = !target.useAutoBgRemove;
+          if (target.useAutoBgRemove) {
+            removeBackgroundToImage(target.img, (processedImg, dataUrl) => {
+              target.processedImg = processedImg;
+              target.processedDataUrl = dataUrl;
+              saveStateToStorage();
+              syncControlsUI();
+              renderAll();
+            });
+            return;
+          }
+          saveStateToStorage();
+          syncControlsUI();
+          renderAll();
+        });
+
+        // 保留槽位索引參考
+        void num;
+      });
+
+      document.getElementById('downloadAllBtn')?.addEventListener('click', () => {
+        downloadAllVariants();
+      });
+    }
+
+    /**
+     * 載入預設超品日 Logo 與文件 Icon（確保未上傳或還原時自動填入且等比不變形）
+     */
+    function initDefaultAssets(onReady) {
+      const superSvg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120">
+          <line x1="8" y1="26" x2="62" y2="26" stroke="#d0011b" stroke-width="5" stroke-linecap="round"/>
+          <rect x="76" y="8" width="24" height="28" rx="4" fill="#d0011b"/>
+          <path d="M82 8 C82 2, 94 2, 94 8" fill="none" stroke="#d0011b" stroke-width="3"/>
+          <text x="88" y="28" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700" font-family="Inter, sans-serif">S</text>
+          <text x="180" y="31" text-anchor="middle" fill="#d0011b" font-size="22" font-weight="700" font-family="Noto Sans TC, sans-serif">蝦皮商城</text>
+          <line x1="298" y1="26" x2="352" y2="26" stroke="#d0011b" stroke-width="5" stroke-linecap="round"/>
+          <text x="180" y="96" text-anchor="middle" fill="#d0011b" font-size="56" font-weight="700" font-family="Noto Sans TC, sans-serif" letter-spacing="2">超級品牌日</text>
+        </svg>
+      `.trim();
+
+      const fileSvg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <path d="M46 10 H86 A12 12 0 0 1 98 22 V84 A12 12 0 0 1 86 96 H78 V28 A18 18 0 0 0 60 10 Z" fill="#d0011b"/>
+          <path d="M22 32 L44 10 V24 A8 8 0 0 1 36 32 Z" fill="#d0011b"/>
+          <path d="M52 10 H62 A10 10 0 0 1 72 20 V98 A12 12 0 0 1 60 110 H30 A12 12 0 0 1 18 98 V40 H44 A8 8 0 0 0 52 32 Z" fill="#d0011b"/>
+          <rect x="28" y="52" width="34" height="7" rx="3.5" fill="#ffffff"/>
+          <rect x="28" y="68" width="34" height="7" rx="3.5" fill="#ffffff"/>
+          <rect x="28" y="84" width="22" height="7" rx="3.5" fill="#ffffff"/>
+        </svg>
+      `.trim();
+
+      const superDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(superSvg);
+      const fileDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fileSvg);
+
+      let loadedCount = 0;
+      const done = () => {
+        loadedCount += 1;
+        if (loadedCount >= 2 && typeof onReady === 'function') {
+          onReady();
+        }
+      };
+
+      const sImg = new Image();
+      sImg.onload = () => {
+        if (!state.superLogoImg) {
+          state.superLogoImg = sImg;
+          state.superLogoDataUrl = superDataUrl;
+        }
+        done();
+      };
+      sImg.onerror = done;
+      sImg.src = superDataUrl;
+
+      const fImg = new Image();
+      fImg.onload = () => {
+        if (!state.fileIconImg) {
+          state.fileIconImg = fImg;
+          state.fileIconDataUrl = fileDataUrl;
+        }
+        done();
+      };
+      fImg.onerror = done;
+      fImg.src = fileDataUrl;
+    }
+
+    function syncControlsUI() {
+      const col3Btn = document.getElementById('col3Btn');
+      const col4Btn = document.getElementById('col4Btn');
+      const col5Btn = document.getElementById('col5Btn');
+      const colCountBadge = document.getElementById('colCountBadge');
+      const brand2Card = document.getElementById('brand2Card');
+      const brand3Card = document.getElementById('brand3Card');
+      const guideDot = document.getElementById('guideDot');
+      const toggleGuidesBtn = document.getElementById('toggleGuidesBtn');
+
+      if (colCountBadge) {
+        colCountBadge.textContent =
+          state.columnCount === 5 ? '共 5 欄' : state.columnCount === 4 ? '共 4 欄' : '共 3 欄';
+      }
+
+      const activeBtnClass =
+        'px-2.5 py-2.5 rounded-xl text-xs font-semibold border-2 border-rose-600 bg-rose-50/60 text-rose-700 transition cursor-pointer';
+      const normalBtnClass =
+        'px-2.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer';
+
+      if (col3Btn) col3Btn.className = state.columnCount === 3 ? activeBtnClass : normalBtnClass;
+      if (col4Btn) col4Btn.className = state.columnCount === 4 ? activeBtnClass : normalBtnClass;
+      if (col5Btn) col5Btn.className = state.columnCount === 5 ? activeBtnClass : normalBtnClass;
+
+      if (brand2Card) {
+        brand2Card.classList.toggle('hidden', state.columnCount < 4);
+      }
+      if (brand3Card) {
+        brand3Card.classList.toggle('hidden', state.columnCount < 5);
+      }
+
+      if (guideDot && toggleGuidesBtn) {
+        guideDot.className = state.showGuides
+          ? 'w-2 h-2 rounded-full bg-rose-600'
+          : 'w-2 h-2 rounded-full bg-slate-400';
+        toggleGuidesBtn.className = state.showGuides
+          ? 'px-3 py-2 rounded-xl text-xs font-medium border bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100/70 transition flex items-center gap-2 cursor-pointer'
+          : 'px-3 py-2 rounded-xl text-xs font-medium border bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200/70 transition flex items-center gap-2 cursor-pointer';
+      }
+
+      const rightActionSelect = document.getElementById('rightActionSelect');
+      if (rightActionSelect) {
+        if (state.rightActionText === '活動說明' || state.rightActionText === '活動詳情') {
+          rightActionSelect.value = state.rightActionText;
+        }
+      }
+
+      const rightActionTextInput = document.getElementById('rightActionText');
+      if (rightActionTextInput && rightActionTextInput.value !== state.rightActionText) {
+        rightActionTextInput.value = state.rightActionText;
+      }
+
+      ['brand1', 'brand2', 'brand3'].forEach((key) => {
+        const item = state[key];
+
+        const typeSelect = document.getElementById(`${key}TypeSelect`);
+        if (typeSelect && typeSelect.value !== item.kind) {
+          typeSelect.value = item.kind;
+        }
+
+        const textEl = document.getElementById(`${key}Text`);
+        if (textEl && textEl.value !== item.text) {
+          textEl.value = item.text;
+        }
+
+        const scaleEl = document.getElementById(`${key}Scale`);
+        const scaleVal = document.getElementById(`${key}ScaleVal`);
+        if (scaleEl) scaleEl.value = item.scale;
+        if (scaleVal) scaleVal.textContent = `${item.scale}%`;
+
+        const offsetXEl = document.getElementById(`${key}OffsetX`);
+        const offsetXVal = document.getElementById(`${key}OffsetXVal`);
+        if (offsetXEl) offsetXEl.value = item.offsetX;
+        if (offsetXVal) offsetXVal.textContent = `${item.offsetX}px`;
+
+        const offsetYEl = document.getElementById(`${key}OffsetY`);
+        const offsetYVal = document.getElementById(`${key}OffsetYVal`);
+        if (offsetYEl) offsetYEl.value = item.offsetY;
+        if (offsetYVal) offsetYVal.textContent = `${item.offsetY}px`;
+
+        const bgBtn = document.getElementById(`${key}BgToggleBtn`);
+        if (bgBtn) {
+          bgBtn.textContent = item.useAutoBgRemove ? '已去背' : '去背';
+          bgBtn.className = item.useAutoBgRemove
+            ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 transition cursor-pointer'
+            : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer';
+        }
+
+        const previewEl = document.getElementById(`${key}PreviewImg`);
+        if (previewEl) {
+          const src =
+            item.useAutoBgRemove && item.processedDataUrl
+              ? item.processedDataUrl
+              : item.dataUrl;
+          if (src) {
+            previewEl.src = src;
+          }
+        }
+      });
+
+      const superPreview = document.getElementById('superLogoPreviewImg');
+      if (superPreview && state.superLogoDataUrl) {
+        superPreview.src = state.superLogoDataUrl;
+      }
+
+      const filePreview = document.getElementById('fileIconPreviewImg');
+      if (filePreview && state.fileIconDataUrl) {
+        filePreview.src = state.fileIconDataUrl;
+      }
+    }
+
+    function ensureCanvasCardsAndRender() {
+      const container = document.getElementById('dynamicCanvasesContainer');
+      if (!container) return;
+
+      const variants = getHighlightVariants();
+      const desiredCodes = variants.map((v) => v.code);
+      const existingCards = Array.from(container.querySelectorAll('[data-variant-code]'));
+      const existingCodes = existingCards.map((el) => el.getAttribute('data-variant-code'));
+
+      const structureMatches =
+        existingCodes.length === desiredCodes.length &&
+        existingCodes.every((c, i) => c === desiredCodes[i]);
+
+      if (!structureMatches) {
+        container.innerHTML = '';
+        variants.forEach((v) => {
+          const card = document.createElement('div');
+          card.setAttribute('data-variant-code', v.code);
+          card.className = 'bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5';
+
+          const headerRow = document.createElement('div');
+          headerRow.className = 'flex flex-wrap items-center justify-between gap-2';
+
+          const infoWrap = document.createElement('div');
+          const titleRow = document.createElement('div');
+          titleRow.className = 'flex items-center gap-2';
+
+          const badge = document.createElement('span');
+          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+          badge.textContent = v.code;
+
+          const h3 = document.createElement('h3');
+          h3.className = 'text-sm sm:text-base font-bold text-slate-900';
+          h3.textContent = v.title;
+
+          titleRow.appendChild(badge);
+          titleRow.appendChild(h3);
+
+          const desc = document.createElement('p');
+          desc.className = 'text-xs text-slate-500 mt-1';
+          desc.textContent = v.description;
+
+          infoWrap.appendChild(titleRow);
+          infoWrap.appendChild(desc);
+
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.className =
+            'px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer';
+          dlBtn.textContent = `下載 ${v.code} (PNG)`;
+          dlBtn.addEventListener('click', () => {
+            const c = document.getElementById(`canvas_${v.code}`);
+            downloadCanvasAsPng(c, v.fileName);
+          });
+
+          headerRow.appendChild(infoWrap);
+          headerRow.appendChild(dlBtn);
+
+          const board = document.createElement('div');
+          board.className = 'rounded-2xl border border-slate-200 checkerboard-bg p-3 sm:p-4 overflow-x-auto';
+
+          const canvas = document.createElement('canvas');
+          canvas.id = `canvas_${v.code}`;
+          canvas.className = 'w-full h-auto rounded-lg block';
+
+          board.appendChild(canvas);
+          card.appendChild(headerRow);
+          card.appendChild(board);
+          container.appendChild(card);
+        });
+      } else {
+        variants.forEach((v) => {
+          const card = container.querySelector(`[data-variant-code="${v.code}"]`);
+          if (!card) return;
+          const h3 = card.querySelector('h3');
+          const desc = card.querySelector('p');
+          const dlBtn = card.querySelector('button');
+          if (h3) h3.textContent = v.title;
+          if (desc) desc.textContent = v.description;
+          if (dlBtn) dlBtn.textContent = `下載 ${v.code} (PNG)`;
+        });
+      }
+
+      variants.forEach((v) => {
+        const canvas = document.getElementById(`canvas_${v.code}`);
+        if (canvas) {
+          renderBannerCanvas(canvas, v);
+        }
+      });
+    }
+
+    function renderAll() {
+      ensureCanvasCardsAndRender();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      loadStateFromStorage(() => {
+        initDefaultAssets(() => {
+          syncControlsUI();
+          renderAll();
+        });
+      });
+      syncControlsUI();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
